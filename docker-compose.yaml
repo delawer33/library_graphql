@@ -1,0 +1,35 @@
+services:
+  db-postgres:
+    image: postgres:16-alpine
+    restart: on-failure
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-db}
+    volumes:
+      - ./var/db:/var/lib/postgresql/data
+    ports:
+      - "${POSTGRES_HOST_PORT:-5435}:5432"
+  
+  app:
+    build:
+      context: .
+      dockerfile: app/Dockerfile
+    command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+    working_dir: /code
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./app:/code/app
+      - ./requirements.txt:/code/requirements.txt:ro
+    depends_on:
+      - db-postgres
+    environment:
+      # Settings expects these exact env var names
+      DB_URL: ${DB_URL:-postgresql+asyncpg://postgres:postgres@db-postgres:5432/db}
+      DEBUG: ${DEBUG:-true}
+      secret_key: ${SECRET_KEY:-dev-secret-change}
+      algorithm: ${ALGORITHM:-HS256}
+      access_token_expire_minutes: ${ACCESS_TOKEN_EXPIRE_MINUTES:-1440}
+      refresh_token_expire_days: ${REFRESH_TOKEN_EXPIRE_DAYS:-15}
+  
